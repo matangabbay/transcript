@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מתמלל הרצאות</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2fa,#0b1022);--ink:light-dark(#141a33,#e8ecf8);--muted:light-dark(#5a6488,#9aa5c8);
+--band:light-dark(#1d2b64,#131b44);--paper:light-dark(#ffffff,#121935);--rule:light-dark(#d6e2f4,#222b52);
+--margin:light-dark(#e8737a,#a5444b);--accent:#d9434d;--he:light-dark(#2f4ea8,#a9bdf5);
+--line:light-dark(#d5dbeb,#283157);--soft:light-dark(#f6f8fd,#171f40);--ok:#2fae6b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit}
+button,select{cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);min-height:44px;padding:0 14px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7aa2ff;outline-offset:2px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--band);color:#fff;padding:26px 0 22px}
+h1{font-size:42px;line-height:1.05;margin:0 0 6px}
+.sub{margin:0 0 18px;color:#c9d3f5;max-width:66ch}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#title{flex:1 1 240px;height:52px;border-radius:12px;border:0;padding:0 16px;font-size:17px;background:#fff;color:#141a33}
+.rec{height:52px;background:var(--accent);border:0;color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;gap:10px;padding:0 24px}
+.rec .dot{width:14px;height:14px;border-radius:50%;background:#fff}
+.rec.on{background:#fff;color:var(--accent)}.rec.on .dot{border-radius:3px;background:var(--accent)}
+.clock{font-size:30px;font-weight:500;font-variant-numeric:tabular-nums;direction:ltr}
+.status{display:flex;align-items:center;gap:8px;color:#c9d3f5;font-size:15px}
+.status.live::before{content:"";width:10px;height:10px;border-radius:50%;background:#ff5a63;animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.25}}
+.setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 18px;margin-top:18px;padding-top:16px;border-top:1px solid #34437e}
+.setup label{display:block;font-size:14px;color:#c9d3f5;margin-bottom:4px}
+.setup select{width:100%;background:#fff;color:#141a33;border:0}
+.meter{height:14px;border-radius:7px;background:#0d1438;overflow:hidden;margin-top:6px;position:relative}
+.meter i{display:block;height:100%;width:0;background:#7f8bb8;transition:width .08s}
+.meter.speech i{background:var(--ok)}
+.hint{font-size:13px;color:#c9d3f5;margin:4px 0 0}
+input[type=range]{width:100%;accent-color:#9fb4ff;min-height:32px}
+.chk{display:flex;gap:8px;align-items:center;color:#fff;min-height:32px}
+.chk input{width:18px;height:18px}
+.prog{margin-top:10px;display:none}
+.prog.on{display:block}
+.bar{height:8px;border-radius:4px;background:#0d1438;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#9fb4ff}
+.prog p{margin:4px 0 0;font-size:13px;color:#c9d3f5}
+.alert{background:light-dark(#fde6e8,#3b1219);border-bottom:2px solid var(--accent)}
+.alert .wrap{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding-block:14px}
+.alert p{margin:0;flex:1 1 300px;font-weight:500}
+main.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;padding-block:22px 48px}
+@media(max-width:900px){main.wrap{grid-template-columns:minmax(0,1fr)}h1{font-size:34px}}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper)}
+.seg button{border:0;border-radius:0;min-width:80px}
+.seg button[aria-pressed=true]{background:var(--band);color:#fff}
+.lag{font-size:14px;color:var(--muted)}
+.paper{direction:ltr;height:min(64vh,800px);overflow-y:auto;border-radius:14px;border:1px solid var(--line);
+background:linear-gradient(90deg,transparent 78px,var(--margin) 78px,var(--margin) 80px,transparent 80px),
+repeating-linear-gradient(var(--paper) 0 31px,var(--rule) 31px 32px);background-attachment:local;padding:32px 20px 40px 0}
+.ln{display:grid;grid-template-columns:80px minmax(0,1fr)}
+.ln time{font-size:12px;color:var(--muted);line-height:32px;text-align:center;font-variant-numeric:tabular-nums}
+.ln p{margin:0;padding-left:14px;line-height:32px}
+.en{font:18px/32px Newsreader,Georgia,serif}
+.he{grid-column:2;direction:rtl;text-align:right;color:var(--he);font-size:16px}
+.he:empty{display:none}
+.v-en .he,.v-he .en{display:none}.v-he .he{color:var(--ink)}
+.pending{color:var(--muted);font-style:italic;padding-left:94px;margin:0;line-height:32px}
+.empty{direction:rtl;text-align:right;padding:0 100px 0 20px;margin:0;color:var(--muted);line-height:32px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.note{color:var(--muted);font-size:14px;min-height:22px;margin:8px 0 0}
+aside section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+aside h2{font-size:20px;margin:0 0 12px}
+#list{list-style:none;margin:0 0 12px;padding:0;max-height:340px;overflow-y:auto}
+#list li{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+#list li:last-child{border:0}
+#list .open{flex:1;border:0;background:none;text-align:right;padding:4px 6px;line-height:1.3}
+#list .open small{display:block;color:var(--muted);font-size:13px}
+#list .open[aria-current=true]{background:var(--soft);font-weight:500}
+#list .del{border:0;background:none;color:var(--muted);font-size:14px;padding:0 8px}
+#list .del.sure{color:var(--accent);font-weight:700}
+.tips{margin:0;padding-inline-start:18px;font-size:15px}.tips li{margin-bottom:8px}
+@media(prefers-reduced-motion:reduce){.status.live::before{animation:none}.meter i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>מתמלל הרצאות</h1>
+    <p class="sub">כל מה שהמרצה אומר נכתב באנגלית ונשמר במחשב שלך. התמלול רץ בתוך הדפדפן, והשמע לא נשלח לשום שרת.</p>
+    <div class="ctl">
+      <input id="title" placeholder="שם הקורס או השיעור" aria-label="שם הקורס או השיעור" autocomplete="off">
+      <button id="rec" class="rec"><span class="dot"></span><span id="recLabel">התחל הקלטה</span></button>
+      <div class="clock" id="clock">00:00:00</div>
+      <div class="status" id="status">מוכן</div>
+    </div>
+    <div class="setup">
+      <div>
+        <label for="mic">מיקרופון</label>
+        <select id="mic"><option value="">לחצו "אפשר מיקרופון"</option></select>
+        <div class="meter" id="meter"><i></i></div>
+        <p class="hint" id="micHint">הפס צריך להפוך לירוק כשהמרצה מדבר.</p>
+      </div>
+      <div>
+        <label for="boost">הגברה: <span id="boostVal">+12dB</span></label>
+        <input type="range" id="boost" min="0" max="30" step="1" value="12">
+        <label for="sens">רגישות לדיבור חלש: <span id="sensVal">גבוהה</span></label>
+        <input type="range" id="sens" min="1" max="10" step="1" value="7" style="direction:ltr">
+      </div>
+      <div>
+        <label for="model">איכות תמלול</label>
+        <select id="model">
+          <option value="fast">מהיר (הורדה של כ-80MB)</option>
+          <option value="good" selected>מדויק (כ-250MB, מומלץ)</option>
+          <option value="best">הכי מדויק (כ-1GB, מחשב חזק)</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="ns" checked> סינון רעשי רקע</label>
+        <div class="prog" id="prog"><div class="bar"><i id="progBar"></i></div><p id="progText"></p></div>
+      </div>
+    </div>
+  </div>
+</header>
+<div class="alert" id="alert" hidden><div class="wrap"><p id="alertText"></p></div></div>
+<main class="wrap">
+  <section>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="תצוגה">
+        <button data-v="en" aria-pressed="false">אנגלית</button>
+        <button data-v="both" aria-pressed="true">שניהם</button>
+        <button data-v="he" aria-pressed="false">עברית</button>
+      </div>
+      <span class="lag" id="lag"></span>
+    </div>
+    <article id="paper" class="paper v-both" aria-live="polite">
+      <p class="empty" id="empty">בחרו מיקרופון, כתבו את שם הקורס ולחצו "התחל הקלטה". הטקסט יופיע כאן כל כמה שניות.</p>
+      <p class="pending" id="pending"></p>
+    </article>
+    <div class="actions">
+      <button id="dlEn">הורד אנגלית (.txt)</button>
+      <button id="cpEn">העתק אנגלית</button>
+      <button id="trBtn">תרגם לעברית</button>
+      <button id="dlHe">הורד עברית (.txt)</button>
+      <button id="dlAudio">הורד את ההקלטה</button>
+    </div>
+    <p class="note" id="note"></p>
+  </section>
+  <aside>
+    <section>
+      <h2>שיעורים שמורים</h2>
+      <ul id="list"></ul>
+      <button id="newLec">+ שיעור חדש</button>
+    </section>
+    <section>
+      <h2>כדי שזה ישמע טוב</h2>
+      <ul class="tips">
+        <li>בחרו ברשימה את <b>MacBook Microphone</b> ולא את האייפון.</li>
+        <li>הניחו את המחשב כמה שיותר קרוב למרצה, עם המכסה פתוח ומטען מחובר.</li>
+        <li>אם הפס לא נהיה ירוק כשהמרצה מדבר, העלו את ההגברה.</li>
+        <li>מותר לעבור ללשוניות אחרות: ההקלטה ממשיכה.</li>
+        <li>הכול נשמר בדפדפן הזה במחשב הזה. כדאי להוריד קובץ בסוף כל שיעור.</li>
+      </ul>
+    </section>
+  </aside>
+</main>
+
+<script type="text/plain" id="workerSrc">
+const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+const MODELS = {fast: 'Xenova/whisper-base.en', good: 'Xenova/whisper-small.en', best: 'onnx-community/whisper-large-v3-turbo'};
+let T = null, asr = null, asrKey = '', multi = false, mt = null;
+const post = m => self.postMessage(m);
+function idbCache() {
+  let dbp;
+  const db = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('lecture-models', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('f');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const run = (mode, fn) => db().then(d => new Promise((res, rej) => {
+    const t = d.transaction('f', mode); const r = fn(t.objectStore('f'));
+    t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error);
+  }));
+  return {
+    async match(k) { try { const b = await run('readonly', s => s.get(String(k))); return b ? new Response(b, {headers: {'content-length': String(b.size)}}) : undefined; } catch (e) { return undefined; } },
+    async put(k, resp) { try { const b = await resp.blob(); await run('readwrite', s => s.put(b, String(k))); } catch (e) {} }
+  };
+}
+async function lib() {
+  if (!T) {
+    T = await import(TJS);
+    T.env.allowLocalModels = false;
+    if (!('caches' in self)) { T.env.useBrowserCache = false; T.env.useCustomCache = true; T.env.customCache = idbCache(); }
+  }
+  return T;
+}
+async function gpuOk() { try { return !!(self.navigator && navigator.gpu && await navigator.gpu.requestAdapter()); } catch (e) { return false; } }
+function progress(label) {
+  const files = {};
+  return p => {
+    if (p.status === 'progress' && p.file) {
+      files[p.file] = [p.loaded || 0, p.total || 0];
+      let l = 0, t = 0; for (const k in files) { l += files[k][0]; t += files[k][1]; }
+      post({type: 'progress', label, loaded: l, total: t});
+    }
+  };
+}
+async function loadAsr(key) {
+  if (asr && asrKey === key) { post({type: 'ready'}); return; }
+  const {pipeline} = await lib();
+  const gpu = await gpuOk();
+  const tries = [];
+  if (gpu) tries.push([MODELS[key], {device: 'webgpu', dtype: key === 'best' ? {encoder_model: 'fp16', decoder_model_merged: 'q4'} : {encoder_model: 'fp32', decoder_model_merged: 'q4'}}]);
+  tries.push([key === 'best' ? MODELS.good : MODELS[key], {device: 'wasm', dtype: 'q8'}]);
+  let err;
+  for (const [m, o] of tries) {
+    try {
+      if (asr && asr.dispose) { try { await asr.dispose(); } catch (e) {} }
+      asr = await pipeline('automatic-speech-recognition', m, {...o, progress_callback: progress('מודל התמלול')});
+      multi = !m.endsWith('.en');
+      await asr(new Float32Array(16000), multi ? {language: 'english', task: 'transcribe'} : {});
+      asrKey = key;
+      post({type: 'ready', model: m, device: o.device});
+      return;
+    } catch (e) { err = e; asr = null; }
+  }
+  throw err;
+}
+async function handle(d) {
+  if (d.type === 'load') {
+    try { await loadAsr(d.key); } catch (e) { post({type: 'loadError', text: String(e && e.message || e)}); }
+  } else if (d.type === 'asr') {
+    if (!asr) { try { await loadAsr(d.key); } catch (e) { post({type: 'asrError', id: d.id, text: String(e && e.message || e)}); return; } }
+    try {
+      const out = await asr(d.audio, multi ? {language: 'english', task: 'transcribe'} : {});
+      post({type: 'asr', id: d.id, text: (out && out.text) || ''});
+    } catch (e) { post({type: 'asrError', id: d.id, text: String(e && e.message || e)}); }
+  } else if (d.type === 'tr') {
+    try {
+      if (!mt) {
+        const {pipeline} = await lib();
+        mt = await pipeline('translation', 'Xenova/nllb-200-distilled-600M', {device: 'wasm', dtype: 'q8', progress_callback: progress('מודל התרגום')});
+      }
+      const out = await mt(d.text, {src_lang: 'eng_Latn', tgt_lang: 'heb_Hebr', max_new_tokens: 400});
+      post({type: 'tr', id: d.id, text: (out && out[0] && out[0].translation_text) || ''});
+    } catch (e) { post({type: 'trError', id: d.id, text: String(e && e.message || e)}); }
+  }
+}
+let chain = Promise.resolve();
+self.onmessage = e => { chain = chain.then(() => handle(e.data)); };
+</script>
+
+<script type="text/plain" id="workletSrc">
+class Tap extends AudioWorkletProcessor {
+  constructor() { super(); this.buf = new Float32Array(4096); this.n = 0; }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (ch) {
+      for (let i = 0; i < ch.length; i++) {
+        this.buf[this.n++] = ch[i];
+        if (this.n === this.buf.length) { this.port.postMessage(this.buf); this.buf = new Float32Array(4096); this.n = 0; }
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('tap', Tap);
+</script>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const SR = 16000, FRAME = 480;                 // 30ms frames at 16kHz
+const S = {stream: null, ctx: null, nodes: null, rec: null, recType: '', audioSeq: 0,
+  recording: false, acc: 0, samples: 0, lec: null, lines: [], els: new Map(),
+  worker: null, ready: false, loading: false, pending: 0, nextId: 1, waiting: new Map(),
+  floor: -70, sens: 4, hist: [], resPos: 0, last: 0,
+  buf: [], bufLen: 0, flags: [], silRun: 0, best: null, trRunning: false, lectures: [], wl: null, tick: null};
+const pad = n => String(Math.floor(n)).padStart(2, '0');
+const fmt = s => { s = Math.max(0, Math.floor(s)); return pad(s / 3600) + ':' + pad(s % 3600 / 60) + ':' + pad(s % 60); };
+const note = t => { $('note').textContent = t; };
+const setStatus = (t, live) => { $('status').textContent = t; $('status').classList.toggle('live', !!live); };
+const alertBox = t => { $('alertText').textContent = t || ''; $('alert').hidden = !t; };
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const today = () => { const d = new Date(); return d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear(); };
+const safe = s => s.replace(/[\\/:*?"<>|]+/g, '_');
+
+/* ---------- local database (IndexedDB) ---------- */
+let dbp = null;
+function db() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('lecture-app', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('lectures', {keyPath: 'id'});
+      d.createObjectStore('lines', {keyPath: 'id'}).createIndex('lec', 'lec');
+      d.createObjectStore('audio', {keyPath: 'id'}).createIndex('lec', 'lec');
+    };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+async function tx(name, mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction(name, mode); const r = fn(t.objectStore(name));
+    t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error);
+  });
+}
+const put = (name, v) => tx(name, 'readwrite', s => s.put(v)).catch(() => note('השמירה בדפדפן נכשלה. הורידו את הקובץ בסוף השיעור.'));
+const byLec = (name, id) => tx(name, 'readonly', s => s.index('lec').getAll(id));
+const saveLec = () => S.lec && put('lectures', {id: S.lec.id, title: S.lec.title, created: S.lec.created, dur: Math.round(S.acc + S.samples / SR)});
+const saveLine = l => put('lines', {id: l.id, lec: l.lec, seq: l.seq, t: l.t, en: l.en, he: l.he || ''});
+
+/* ---------- transcript view ---------- */
+function lineEl(l) {
+  let el = S.els.get(l.id);
+  if (!el) {
+    el = document.createElement('div'); el.className = 'ln';
+    el.innerHTML = '<time></time><p class="en"></p><p class="he" lang="he"></p>';
+    S.els.set(l.id, el);
+    const next = [...S.els.entries()].find(([id, e]) => e !== el && S.lines.find(x => x.id === id && x.seq > l.seq));
+    $('paper').insertBefore(el, next ? next[1] : $('pending'));
+  }
+  el.children[0].textContent = fmt(l.t);
+  el.children[1].textContent = l.en;
+  el.children[2].textContent = l.he || '';
+  $('empty').hidden = true;
+}
+const nearBottom = () => { const p = $('paper'); return p.scrollHeight - p.scrollTop - p.clientHeight < 140; };
+const scrollEnd = f => { const p = $('paper'); if (f) p.scrollTop = p.scrollHeight; };
+function clearPaper() { for (const e of S.els.values()) e.remove(); S.els.clear(); $('empty').hidden = false; }
+function showLag() {
+  $('lag').textContent = S.pending ? (S.ready ? 'מתמלל… ' + S.pending + ' קטעים בתור' : 'ממתין למודל… ' + S.pending + ' קטעים בתור') : '';
+  $('pending').textContent = S.pending && S.recording ? '…' : '';
+}
+
+/* ---------- worker (Whisper in the browser) ---------- */
+function worker() {
+  if (S.worker) return S.worker;
+  const src = $('workerSrc').textContent;
+  S.worker = new Worker(URL.createObjectURL(new Blob([src], {type: 'text/javascript'})));   // classic worker: works from a file
+  S.worker.onmessage = ({data: m}) => {
+    if (m.type === 'progress') {
+      $('prog').classList.add('on');
+      const pct = m.total ? Math.min(100, m.loaded / m.total * 100) : 0;
+      $('progBar').style.width = pct + '%';
+      $('progText').textContent = 'מוריד ' + m.label + ': ' + (m.loaded / 1048576).toFixed(0) + ' מתוך ' + (m.total / 1048576).toFixed(0) + 'MB (פעם אחת בלבד)';
+    } else if (m.type === 'ready') {
+      S.ready = true; S.loading = false; $('prog').classList.remove('on');
+      if (m.model) { store('lt-model-ok', $('model').value); note('מודל התמלול מוכן' + (m.device === 'webgpu' ? ' (מואץ בכרטיס הגרפי).' : '.')); }
+      showLag();
+    } else if (m.type === 'loadError') {
+      S.loading = false; $('prog').classList.remove('on');
+      alertBox('לא הצלחתי להוריד את מודל התמלול. בדקו את החיבור לאינטרנט, או בחרו איכות "מהיר". (' + m.text + ')');
+    } else if (m.type === 'asr' || m.type === 'asrError') {
+      const job = S.waiting.get(m.id); S.waiting.delete(m.id);
+      S.pending = Math.max(0, S.pending - 1); showLag();
+      if (m.type === 'asr' && job) addText(job, m.text);
+      if (m.type === 'asrError') note('קטע אחד לא תומלל (' + m.text.slice(0, 80) + '). ההקלטה המלאה נשמרת.');
+      if (!S.recording && !S.pending && S.lec) setStatus('הכול תומלל ונשמר');
+    } else if (m.type === 'tr' || m.type === 'trError') {
+      const cb = S.waiting.get(m.id); S.waiting.delete(m.id); cb && cb(m);
+    }
+  };
+  S.worker.onerror = () => alertBox('הדפדפן לא הצליח להפעיל את מנוע התמלול. נסו לעדכן אותו, או לפתוח את הקובץ ב-Chrome.');
+  return S.worker;
+}
+function loadModel() {
+  if (S.ready || S.loading) return;
+  S.loading = true; worker().postMessage({type: 'load', key: $('model').value});
+  setStatus('טוען את מודל התמלול…');
+}
+$('model').onchange = () => { S.ready = false; S.loading = false; loadModel(); };
+
+/* ---------- text cleanup ---------- */
+function clean(t, speechSec) {
+  t = (t || '').replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').trim();
+  t = t.replace(/(\b[^.?!]{8,80}?[.?!,]?)(\s+\1){2,}/gi, '$1');          // repeated phrase loops
+  if (!t || /^[.\s,!?-]*$/.test(t)) return '';
+  if (speechSec < 2.5 && /^(thank you|thanks( for watching)?|bye|you|okay|so|um+|uh+|yeah)[.!?]*$/i.test(t)) return '';
+  if (/thanks for watching|subscribe to|subtitles by|amara\.org/i.test(t)) return '';
+  return t;
+}
+function addText(job, text) {
+  text = clean(text, job.speech);
+  if (!text || !S.lec || job.lec !== S.lec.id) {
+    if (text && job.lec) put('lines', {id: job.lec + '_' + String(job.seq).padStart(5, '0'), lec: job.lec, seq: job.seq, t: job.t, en: text, he: ''});
+    return;
+  }
+  const stick = nearBottom();
+  const l = {id: S.lec.id + '_' + String(job.seq).padStart(5, '0'), lec: S.lec.id, seq: job.seq, t: job.t, en: text, he: ''};
+  S.lines.push(l); S.lines.sort((a, b) => a.seq - b.seq);
+  lineEl(l); saveLine(l); scrollEnd(stick);
+}
+
+/* ---------- microphone & audio processing ---------- */
+async function listMics() {
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+  const sel = $('mic'); sel.textContent = '';
+  const saved = read('lt-mic');
+  let pick = devs.find(d => d.deviceId === saved);
+  if (!pick || /iphone/i.test(pick.label)) pick = devs.find(d => /macbook|built-?in|internal|מובנה/i.test(d.label) && !/iphone/i.test(d.label)) || devs.find(d => !/iphone|continuity/i.test(d.label) && d.deviceId !== 'default') || devs[0];
+  for (const d of devs) {
+    const o = document.createElement('option'); o.value = d.deviceId;
+    o.textContent = (d.label || 'מיקרופון') + (/iphone/i.test(d.label) ? ' (לא מומלץ)' : '');
+    sel.append(o);
+  }
+  if (pick) sel.value = pick.deviceId;
+  return pick && pick.deviceId;
+}
+async function openMic(deviceId) {
+  if (S.stream) S.stream.getTracks().forEach(t => t.stop());
+  const audio = {channelCount: 1, echoCancellation: false, noiseSuppression: $('ns').checked, autoGainControl: true};
+  if (deviceId) audio.deviceId = {exact: deviceId};
+  S.stream = await navigator.mediaDevices.getUserMedia({audio});
+  const label = S.stream.getAudioTracks()[0].label || '';
+  $('micHint').textContent = /iphone/i.test(label) ? 'שימו לב: נבחר מיקרופון של האייפון. בחרו MacBook Microphone ברשימה.' : 'הפס צריך להפוך לירוק כשהמרצה מדבר.';
+  if (!S.ctx) {
+    S.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // data: URL, because blob: worklets are refused on pages opened from a file
+    await S.ctx.audioWorklet.addModule('data:text/javascript;base64,' + btoa($('workletSrc').textContent));
+  }
+  if (S.nodes) { try { S.nodes.src.disconnect(); } catch (e) {} }
+  const c = S.ctx;
+  const src = c.createMediaStreamSource(S.stream);
+  const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90;
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7200;
+  const gain = c.createGain(); gain.gain.value = Math.pow(10, $('boost').value / 20);
+  const comp = c.createDynamicsCompressor();
+  comp.threshold.value = -42; comp.knee.value = 18; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.25;
+  const an = c.createAnalyser(); an.fftSize = 2048;
+  let tap = S.nodes && S.nodes.tap;
+  if (!tap) {
+    tap = new AudioWorkletNode(c, 'tap');
+    tap.port.onmessage = e => onAudio(e.data);
+    const mute = c.createGain(); mute.gain.value = 0; tap.connect(mute).connect(c.destination);
+  }
+  src.connect(hp).connect(lp).connect(gain).connect(comp);
+  comp.connect(an); comp.connect(tap);
+  S.nodes = {src, gain, an, tap};
+  await c.resume();
+  meter();
+}
+let meterOn = false;
+function meter() {
+  if (meterOn) return; meterOn = true;
+  const data = new Float32Array(2048);
+  const draw = () => {
+    if (S.nodes) {
+      S.nodes.an.getFloatTimeDomainData(data);
+      let s = 0; for (const v of data) s += v * v;
+      const db = 10 * Math.log10(s / data.length + 1e-10);
+      $('meter').firstElementChild.style.width = Math.max(0, Math.min(100, (db + 70) * 1.6)) + '%';
+      $('meter').classList.toggle('speech', S.heard > 0);
+    }
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+}
+$('boost').oninput = () => {
+  $('boostVal').textContent = '+' + $('boost').value + 'dB';
+  if (S.nodes) S.nodes.gain.gain.value = Math.pow(10, $('boost').value / 20);
+  store('lt-boost', $('boost').value);
+};
+$('sens').oninput = () => {
+  const v = +$('sens').value;
+  S.sens = 11 - v;                                   // dB above the noise floor that counts as speech
+  $('sensVal').textContent = v >= 9 ? 'גבוהה מאוד' : v >= 6 ? 'גבוהה' : 'רגילה';
+  store('lt-sens', $('sens').value);
+};
+$('mic').onchange = async () => {
+  store('lt-mic', $('mic').value);
+  try { await openMic($('mic').value); if (S.recording) restartRecorder(); } catch (e) { alertBox('לא הצלחתי לפתוח את המיקרופון הזה.'); }
+};
+$('ns').onchange = () => { if (S.stream) $('mic').onchange(); };
+
+/* ---------- chunking on pauses (voice activity) ---------- */
+// speech detection listens only to the speech band (300-3400 Hz), where hiss and hum are weakest
+function biquad(lp, f0) {
+  const w = 2 * Math.PI * f0 / SR, c = Math.cos(w), a = Math.sin(w) / 1.414, a0 = 1 + a;
+  const b0 = (lp ? (1 - c) / 2 : (1 + c) / 2) / a0, b1 = (lp ? 1 - c : -(1 + c)) / a0, A1 = -2 * c / a0, A2 = (1 - a) / a0;
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return x => { const y = b0 * x + b1 * x1 + b0 * x2 - A1 * y1 - A2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+}
+const vhp = biquad(false, 300), vlp = biquad(true, 3400);
+function onAudio(block) {
+  // resample to 16 kHz (input already low-passed at 7.2 kHz)
+  const ratio = S.ctx.sampleRate / SR;
+  const out = [];
+  let pos = S.resPos;
+  const prev = S.last;
+  while (pos < block.length) {
+    const i = Math.floor(pos), f = pos - i;
+    const a = i - 1 < 0 ? prev : block[i - 1], b = block[i];
+    out.push(a + (b - a) * f);
+    pos += ratio;
+  }
+  S.resPos = pos - block.length; S.last = block[block.length - 1];
+  const x = Float32Array.from(out);
+  const rec = S.recording;
+  if (rec) { S.buf.push(x); S.bufLen += x.length; S.samples += x.length; }
+  S.carry = S.carry ? concat([S.carry, x]) : x;
+  while (S.carry.length >= FRAME) {
+    const fr = S.carry.subarray(0, FRAME);
+    let s = 0; for (const v of fr) { const y = vlp(vhp(v)); s += y * y; }
+    const db = 10 * Math.log10(s / FRAME + 1e-12);
+    // noise floor = the quiet level (10th percentile) of the last ~10 seconds
+    S.hist.push(db); if (S.hist.length > 330) S.hist.shift();
+    if (S.hist.length % 10 === 0 || S.hist.length < 30) { const h = S.hist.slice().sort((a, b) => a - b); S.floor = h[Math.floor(h.length * 0.1)]; }
+    const speech = db > S.floor + S.sens;
+    S.heard = speech ? 10 : Math.max(0, (S.heard || 0) - 1);       // ~300 ms hold for the meter
+    S.carry = S.carry.slice(FRAME);
+    if (!rec) continue;
+    S.flags.push(speech);
+    S.silRun = speech ? 0 : S.silRun + 1;
+    const n = S.flags.length, sec = n * FRAME / SR;
+    if (S.silRun >= 8 && sec >= 8 && (!S.best || S.silRun >= S.best.run)) S.best = {at: n - Math.floor(S.silRun / 2), run: S.silRun};
+    if (sec >= 6 && S.silRun >= 12) cut(n - 6);
+    else if (sec >= 22) cut(S.best ? S.best.at : n);
+  }
+}
+function concat(arr) { let n = 0; for (const a of arr) n += a.length; const o = new Float32Array(n); let p = 0; for (const a of arr) { o.set(a, p); p += a.length; } return o; }
+function cut(frames, final) {
+  const all = concat(S.buf);
+  const n = Math.min(all.length, frames * FRAME);
+  const chunk = all.slice(0, n);
+  const flags = S.flags.slice(0, frames);
+  const startSec = S.acc + (S.samples - all.length) / SR;
+  S.buf = [all.slice(n)]; S.bufLen = all.length - n; S.flags = S.flags.slice(frames);
+  S.best = null; S.silRun = 0;
+  const speech = flags.filter(Boolean).length * FRAME / SR;
+  if (speech < 0.3) return;   // keep anything with a hint of speech: Whisper decides
+  // loudness normalisation measured on speech frames only
+  let s = 0, c = 0;
+  flags.forEach((f, i) => { if (f) { for (let j = i * FRAME; j < Math.min(n, (i + 1) * FRAME); j++) { s += chunk[j] * chunk[j]; c++; } } });
+  const rms = Math.sqrt(s / Math.max(1, c));
+  const g = Math.min(30, Math.max(0.3, 0.08 / (rms + 1e-6)));
+  for (let i = 0; i < chunk.length; i++) chunk[i] = Math.tanh(chunk[i] * g / 0.95) * 0.95;
+  const id = S.nextId++;
+  const job = {lec: S.lec.id, seq: S.lec.seq++, t: Math.max(0, startSec), speech};
+  S.waiting.set(id, job); S.pending++; showLag();
+  worker().postMessage({type: 'asr', id, audio: chunk, key: $('model').value}, [chunk.buffer]);
+}
+
+/* ---------- recording ---------- */
+function restartRecorder() {
+  try { if (S.rec && S.rec.state !== 'inactive') S.rec.stop(); } catch (e) {}
+  if (!window.MediaRecorder || !S.stream) return;
+  try {
+    const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+    S.rec = new MediaRecorder(S.stream, type ? {mimeType: type, audioBitsPerSecond: 48000} : undefined);
+    S.recType = S.rec.mimeType || type || 'audio/webm';
+    const lec = S.lec.id;
+    S.rec.ondataavailable = e => { if (e.data && e.data.size) put('audio', {id: lec + '_' + String(S.audioSeq++).padStart(6, '0'), lec, blob: e.data, type: S.recType}); };
+    S.rec.start(10000);
+  } catch (e) { S.rec = null; }
+}
+async function newLecture() {
+  const title = $('title').value.trim() || 'שיעור ' + today();
+  $('title').value = title;
+  S.lec = {id: newId(), title, created: Date.now(), seq: 0};
+  S.lines = []; S.acc = 0; S.samples = 0; S.audioSeq = 0;
+  clearPaper(); $('clock').textContent = fmt(0);
+  await saveLec(); await loadList();
+}
+async function start() {
+  alertBox('');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alertBox('הדפדפן הזה לא מאפשר גישה למיקרופון מקובץ. פתחו את הקובץ ב-Chrome.'); return; }
+  try {
+    if (!S.nodes) { await openMic(read('lt-mic') || undefined); const id = await listMics(); if (id && S.stream.getAudioTracks()[0].getSettings().deviceId !== id) await openMic(id); }
+  } catch (e) {
+    alertBox(e && e.name === 'NotAllowedError' ? 'אין הרשאה למיקרופון. אשרו גישה בחלון שהדפדפן מציג (או בהגדרות הדפדפן לאתר הזה) ונסו שוב.' : 'לא הצלחתי לפתוח את המיקרופון: ' + (e && e.message || e));
+    return;
+  }
+  loadModel();
+  if (!S.lec) await newLecture();
+  else if (S.lec.seq === undefined) S.lec.seq = S.lines.reduce((m, l) => Math.max(m, l.seq + 1), 0);
+  S.audioSeq = Math.max(S.audioSeq, (await byLec('audio', S.lec.id).catch(() => [])).length);
+  S.buf = []; S.bufLen = 0; S.flags = []; S.carry = null; S.silRun = 0; S.best = null;
+  S.recording = true;
+  restartRecorder();
+  await S.ctx.resume();
+  $('rec').classList.add('on'); $('recLabel').textContent = 'עצור';
+  setStatus('מקליט', true); $('newLec').disabled = true; $('model').disabled = true;
+  clearInterval(S.tick);
+  let ticks = 0;
+  S.tick = setInterval(() => { $('clock').textContent = fmt(S.acc + S.samples / SR); if (++ticks % 30 === 0) saveLec(); }, 1000);
+  try { if (navigator.wakeLock) S.wl = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+async function stop() {
+  S.recording = false;
+  if (S.flags.length) cut(S.flags.length, true);
+  try { if (S.rec && S.rec.state !== 'inactive') S.rec.stop(); } catch (e) {}
+  S.acc += S.samples / SR; S.samples = 0;
+  clearInterval(S.tick); $('clock').textContent = fmt(S.acc);
+  await saveLec(); loadList();
+  try { S.wl && S.wl.release(); } catch (e) {}
+  $('rec').classList.remove('on'); $('recLabel').textContent = 'המשך הקלטה';
+  $('newLec').disabled = false; $('model').disabled = false;
+  setStatus(S.pending ? 'משלים תמלול של ' + S.pending + ' קטעים…' : 'הכול תומלל ונשמר');
+  showLag();
+}
+$('rec').onclick = () => { S.recording ? stop() : start(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.recording && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { S.wl = w; }).catch(() => {}); });
+addEventListener('beforeunload', e => { if (S.recording || S.pending) { e.preventDefault(); e.returnValue = ''; } });
+$('title').onchange = () => { if (S.lec) { S.lec.title = $('title').value.trim() || S.lec.title; saveLec().then(loadList); } };
+
+/* ---------- translation (secondary, on demand) ---------- */
+$('trBtn').onclick = async () => {
+  if (S.trRunning) { S.trRunning = false; $('trBtn').textContent = 'תרגם לעברית'; return; }
+  const todo = S.lines.filter(l => !l.he);
+  if (!todo.length) { note(S.lines.length ? 'הכול כבר מתורגם.' : 'אין עדיין טקסט לתרגום.'); return; }
+  if (!read('lt-tr-ok') && $('trBtn').dataset.sure !== '1') {
+    $('trBtn').dataset.sure = '1'; $('trBtn').textContent = 'לחצו שוב לאישור (הורדה של כ-600MB)';
+    note('התרגום רץ במחשב. בפעם הראשונה הוא מוריד מודל תרגום גדול. עדיף לתרגם אחרי השיעור, כשיש Wi-Fi טוב.');
+    return;
+  }
+  S.trRunning = true; $('trBtn').textContent = 'עצור תרגום';
+  let done = 0;
+  for (const l of todo) {
+    if (!S.trRunning) break;
+    const m = await new Promise(res => { const id = S.nextId++; S.waiting.set(id, res); worker().postMessage({type: 'tr', id, text: l.en}); });
+    if (m.type === 'trError') { note('התרגום נכשל: ' + m.text.slice(0, 100)); break; }
+    store('lt-tr-ok', '1');
+    l.he = m.text; saveLine(l); lineEl(l);
+    note('מתרגם… ' + (++done) + ' מתוך ' + todo.length);
+  }
+  $('prog').classList.remove('on');
+  S.trRunning = false; $('trBtn').textContent = 'תרגם לעברית'; delete $('trBtn').dataset.sure;
+  if (done === todo.length) note('התרגום הושלם.');
+};
+
+/* ---------- view, export ---------- */
+for (const b of document.querySelectorAll('.seg button')) b.onclick = () => {
+  for (const x of document.querySelectorAll('.seg button')) x.setAttribute('aria-pressed', x === b);
+  $('paper').className = 'paper v-' + b.dataset.v;
+};
+function textOf(lang) {
+  if (!S.lec) return '';
+  const rows = S.lines.filter(l => lang === 'en' ? l.en : l.he).map(l => '[' + fmt(l.t) + '] ' + (lang === 'en' ? l.en : l.he));
+  return S.lec.title + '\n' + new Date(S.lec.created).toLocaleDateString('he-IL') + '\n\n' + rows.join('\n') + '\n';
+}
+function download(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+$('dlEn').onclick = () => { if (!S.lines.length) return note('אין עדיין טקסט.'); download(safe(S.lec.title) + ' - English.txt', new Blob(['﻿' + textOf('en')], {type: 'text/plain;charset=utf-8'})); };
+$('dlHe').onclick = () => { if (!S.lines.some(l => l.he)) return note('עדיין אין תרגום. לחצו "תרגם לעברית".'); download(safe(S.lec.title) + ' - עברית.txt', new Blob(['﻿' + textOf('he')], {type: 'text/plain;charset=utf-8'})); };
+$('cpEn').onclick = () => { if (!S.lines.length) return note('אין עדיין טקסט.'); navigator.clipboard.writeText(textOf('en')).then(() => note('הועתק.'), () => note('ההעתקה נחסמה. השתמשו בהורדה.')); };
+$('dlAudio').onclick = async () => {
+  if (!S.lec) return note('אין הקלטה.');
+  const parts = (await byLec('audio', S.lec.id)).sort((a, b) => a.id < b.id ? -1 : 1);
+  if (!parts.length) return note('אין הקלטה לשיעור הזה.');
+  const type = parts[0].type || 'audio/webm';
+  download(safe(S.lec.title) + (type.includes('mp4') ? '.m4a' : '.webm'), new Blob(parts.map(p => p.blob), {type}));
+};
+
+/* ---------- saved lectures ---------- */
+async function loadList() {
+  S.lectures = (await tx('lectures', 'readonly', s => s.getAll()).catch(() => [])).sort((a, b) => b.created - a.created);
+  const ul = $('list'); ul.textContent = '';
+  if (!S.lectures.length) { const li = document.createElement('li'); li.textContent = 'עוד אין שיעורים שמורים.'; ul.append(li); return; }
+  for (const L of S.lectures) {
+    const li = document.createElement('li');
+    li.innerHTML = '<button class="open"><span></span><small></small></button><button class="del">מחק</button>';
+    const [open, del] = li.children;
+    open.children[0].textContent = L.title;
+    open.children[1].textContent = new Date(L.created).toLocaleDateString('he-IL') + ' · ' + fmt(L.dur || 0);
+    open.setAttribute('aria-current', !!(S.lec && S.lec.id === L.id));
+    open.onclick = () => openLecture(L);
+    del.onclick = async () => {
+      if (!del.classList.contains('sure')) { del.classList.add('sure'); del.textContent = 'בטוח?'; setTimeout(() => { del.classList.remove('sure'); del.textContent = 'מחק'; }, 4000); return; }
+      if (S.recording && S.lec && S.lec.id === L.id) return note('עצרו את ההקלטה לפני מחיקה.');
+      for (const n of ['lines', 'audio']) for (const r of await byLec(n, L.id)) await tx(n, 'readwrite', s => s.delete(r.id));
+      await tx('lectures', 'readwrite', s => s.delete(L.id));
+      if (S.lec && S.lec.id === L.id) { S.lec = null; S.lines = []; S.acc = 0; clearPaper(); $('title').value = ''; $('clock').textContent = fmt(0); $('recLabel').textContent = 'התחל הקלטה'; }
+      loadList(); note('השיעור נמחק.');
+    };
+    ul.append(li);
+  }
+}
+async function openLecture(L) {
+  if (S.recording) return note('עצרו את ההקלטה לפני שפותחים שיעור אחר.');
+  S.lec = {id: L.id, title: L.title, created: L.created};
+  S.lines = (await byLec('lines', L.id)).sort((a, b) => a.seq - b.seq);
+  S.lec.seq = S.lines.reduce((m, l) => Math.max(m, l.seq + 1), 0) + S.pending;
+  S.acc = L.dur || 0; S.samples = 0; S.audioSeq = (await byLec('audio', L.id)).length;
+  clearPaper(); S.lines.forEach(lineEl); $('empty').hidden = S.lines.length > 0;
+  $('title').value = L.title; $('clock').textContent = fmt(S.acc); $('recLabel').textContent = 'המשך הקלטה';
+  scrollEnd(true); loadList();
+}
+$('newLec').onclick = () => {
+  if (S.recording) return;
+  S.lec = null; S.lines = []; S.acc = 0; S.samples = 0;
+  clearPaper(); $('title').value = ''; $('clock').textContent = fmt(0); $('recLabel').textContent = 'התחל הקלטה';
+  loadList(); $('title').focus();
+};
+
+/* ---------- start-up ---------- */
+if (read('lt-boost')) $('boost').value = read('lt-boost');
+if (read('lt-sens')) $('sens').value = read('lt-sens');
+$('boost').oninput(); $('sens').oninput();
+if (read('lt-model-ok')) { $('model').value = read('lt-model-ok'); loadModel(); }
+loadList();
+if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+  navigator.mediaDevices.enumerateDevices().then(ds => {
+    if (ds.some(d => d.kind === 'audioinput' && d.label)) openMic(read('lt-mic') || undefined).then(listMics).catch(e => note('המיקרופון לא נפתח: ' + (e && e.message || e)));
+    else { $('mic').textContent = ''; const o = document.createElement('option'); o.textContent = 'לחצו "התחל הקלטה" כדי לאשר מיקרופון'; $('mic').append(o); }
+  });
+}
+}
+</script>
+</body>
+</html>
