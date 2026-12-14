@@ -64,7 +64,9 @@ repeating-linear-gradient(var(--paper) 0 31px,var(--rule) 31px 32px);background-
 .he{grid-column:2;direction:rtl;text-align:right;color:var(--he);font-size:16px}
 .he:empty{display:none}
 .v-en .he,.v-he .en{display:none}.v-he .he{color:var(--ink)}
-.pending{color:var(--muted);font-style:italic;padding-left:94px;margin:0;line-height:32px}
+.pending{color:var(--muted);font:italic 18px/32px Newsreader,Georgia,serif;padding-left:94px;margin:0}
+.ln.prov .en{color:var(--muted);font-style:italic}
+.live{display:inline-block;font-size:12px;font-style:normal;font-family:Rubik,sans-serif;color:#fff;background:var(--accent);border-radius:6px;padding:0 6px;margin-right:8px;line-height:20px;vertical-align:2px}
 .empty{direction:rtl;text-align:right;padding:0 100px 0 20px;margin:0;color:var(--muted);line-height:32px}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .note{color:var(--muted);font-size:14px;min-height:22px;margin:8px 0 0}
@@ -109,9 +111,9 @@ aside h2{font-size:20px;margin:0 0 12px}
       <div>
         <label for="model">איכות תמלול</label>
         <select id="model">
-          <option value="fast">מהיר (הורדה של כ-80MB)</option>
-          <option value="good" selected>מדויק (כ-250MB, מומלץ)</option>
-          <option value="best">הכי מדויק (כ-1GB, מחשב חזק)</option>
+          <option value="fast" selected>מהיר ולייב (כ-80MB, מומלץ)</option>
+          <option value="good">מדויק יותר (כ-250MB, מאחר בכמה שניות)</option>
+          <option value="best">הכי מדויק (כ-1GB, רק במחשב חזק)</option>
         </select>
         <label class="chk"><input type="checkbox" id="ns" checked> סינון רעשי רקע</label>
         <div class="prog" id="prog"><div class="bar"><i id="progBar"></i></div><p id="progText"></p></div>
@@ -232,6 +234,12 @@ async function handle(d) {
       const out = await asr(d.audio, multi ? {language: 'english', task: 'transcribe'} : {});
       post({type: 'asr', id: d.id, text: (out && out.text) || ''});
     } catch (e) { post({type: 'asrError', id: d.id, text: String(e && e.message || e)}); }
+  } else if (d.type === 'partial') {
+    if (!asr) { post({type: 'partial', id: d.id, gen: d.gen, text: ''}); return; }
+    try {
+      const out = await asr(d.audio, multi ? {language: 'english', task: 'transcribe'} : {});
+      post({type: 'partial', id: d.id, gen: d.gen, text: (out && out.text) || ''});
+    } catch (e) { post({type: 'partial', id: d.id, gen: d.gen, text: ''}); }
   } else if (d.type === 'tr') {
     try {
       if (!mt) {
@@ -243,8 +251,19 @@ async function handle(d) {
     } catch (e) { post({type: 'trError', id: d.id, text: String(e && e.message || e)}); }
   }
 }
-let chain = Promise.resolve();
-self.onmessage = e => { chain = chain.then(() => handle(e.data)); };
+// final segments always go first; a live preview runs only when nothing else waits
+const jobs = []; let preview = null, running = false;
+async function pump() {
+  if (running) return; running = true;
+  for (;;) {
+    let d = jobs.shift();
+    if (!d && preview) { d = preview; preview = null; }
+    if (!d) break;
+    await handle(d);
+  }
+  running = false;
+}
+self.onmessage = e => { if (e.data.type === 'partial') preview = e.data; else jobs.push(e.data); pump(); };
 </script>
 
 <script type="text/plain" id="workletSrc">
@@ -271,7 +290,7 @@ const SR = 16000, FRAME = 480;                 // 30ms frames at 16kHz
 const S = {stream: null, ctx: null, nodes: null, rec: null, recType: '', audioSeq: 0,
   recording: false, acc: 0, samples: 0, lec: null, lines: [], els: new Map(),
   worker: null, ready: false, loading: false, pending: 0, nextId: 1, waiting: new Map(),
-  floor: -70, sens: 4, hist: [], resPos: 0, last: 0,
+  floor: -70, sens: 4, hist: [], gen: 0, partialText: '', partialBusy: false, lastPartial: 0, resPos: 0, last: 0,
   buf: [], bufLen: 0, flags: [], silRun: 0, best: null, trRunning: false, lectures: [], wl: null, tick: null};
 const pad = n => String(Math.floor(n)).padStart(2, '0');
 const fmt = s => { s = Math.max(0, Math.floor(s)); return pad(s / 3600) + ':' + pad(s % 3600 / 60) + ':' + pad(s % 60); };
@@ -330,8 +349,7 @@ const nearBottom = () => { const p = $('paper'); return p.scrollHeight - p.scrol
 const scrollEnd = f => { const p = $('paper'); if (f) p.scrollTop = p.scrollHeight; };
 function clearPaper() { for (const e of S.els.values()) e.remove(); S.els.clear(); $('empty').hidden = false; }
 function showLag() {
-  $('lag').textContent = S.pending ? (S.ready ? 'מתמלל… ' + S.pending + ' קטעים בתור' : 'ממתין למודל… ' + S.pending + ' קטעים בתור') : '';
-  $('pending').textContent = S.pending && S.recording ? '…' : '';
+  $('lag').textContent = S.pending > 1 ? (S.ready ? 'מתמלל… ' + S.pending + ' קטעים בתור' : 'ממתין למנוע… ' + S.pending + ' קטעים בתור') : '';
 }
 
 /* ---------- worker (Whisper in the browser) ---------- */
@@ -345,16 +363,26 @@ function worker() {
       const pct = m.total ? Math.min(100, m.loaded / m.total * 100) : 0;
       $('progBar').style.width = pct + '%';
       $('progText').textContent = 'מוריד ' + m.label + ': ' + (m.loaded / 1048576).toFixed(0) + ' מתוך ' + (m.total / 1048576).toFixed(0) + 'MB (פעם אחת בלבד)';
+      if (!S.recording && m.label === 'מודל התמלול') setStatus('מכין את מנוע התמלול… ' + Math.round(pct) + '%');
     } else if (m.type === 'ready') {
       S.ready = true; S.loading = false; $('prog').classList.remove('on');
-      if (m.model) { store('lt-model-ok', $('model').value); note('מודל התמלול מוכן' + (m.device === 'webgpu' ? ' (מואץ בכרטיס הגרפי).' : '.')); }
+      if (m.model) { store('lt-model2', $('model').value); note('מנוע התמלול מוכן' + (m.device === 'webgpu' ? ' (מואץ בכרטיס הגרפי).' : ' (רץ על המעבד).')); }
+      if (!S.recording) setStatus('מוכן. הטקסט יופיע תוך שנייה-שתיים מתחילת הדיבור.');
       showLag();
     } else if (m.type === 'loadError') {
       S.loading = false; $('prog').classList.remove('on');
+      if (!S.recording) setStatus('מנוע התמלול לא נטען');
       alertBox('לא הצלחתי להוריד את מודל התמלול. בדקו את החיבור לאינטרנט, או בחרו איכות "מהיר". (' + m.text + ')');
+    } else if (m.type === 'partial') {
+      S.partialBusy = false; S.lastPartial = Date.now();
+      if (m.gen === S.gen && S.recording) {
+        const t = clean(m.text, 9);
+        if (t) { S.partialText = t; const stick = nearBottom(); $('pending').innerHTML = '<span class="live">לייב</span>'; $('pending').append(t); scrollEnd(stick); }
+      }
     } else if (m.type === 'asr' || m.type === 'asrError') {
       const job = S.waiting.get(m.id); S.waiting.delete(m.id);
       S.pending = Math.max(0, S.pending - 1); showLag();
+      if (job && job.el) { job.el.remove(); job.el = null; }
       if (m.type === 'asr' && job) addText(job, m.text);
       if (m.type === 'asrError') note('קטע אחד לא תומלל (' + m.text.slice(0, 80) + '). ההקלטה המלאה נשמרת.');
       if (!S.recording && !S.pending && S.lec) setStatus('הכול תומלל ונשמר');
@@ -514,10 +542,30 @@ function onAudio(block) {
     S.flags.push(speech);
     S.silRun = speech ? 0 : S.silRun + 1;
     const n = S.flags.length, sec = n * FRAME / SR;
-    if (S.silRun >= 8 && sec >= 8 && (!S.best || S.silRun >= S.best.run)) S.best = {at: n - Math.floor(S.silRun / 2), run: S.silRun};
-    if (sec >= 6 && S.silRun >= 12) cut(n - 6);
-    else if (sec >= 22) cut(S.best ? S.best.at : n);
+    if (S.silRun >= 6 && sec >= 5 && (!S.best || S.silRun >= S.best.run)) S.best = {at: n - Math.floor(S.silRun / 2), run: S.silRun};
+    if (sec >= 4 && S.silRun >= 10) cut(n - 5);
+    else if (sec >= 15) cut(S.best ? S.best.at : n);
   }
+  if (rec) livePreview();
+}
+// every ~1 s, while the engine is free, transcribe the segment still being spoken
+function livePreview() {
+  if (!S.ready || S.partialBusy || S.pending > 0 || Date.now() - (S.lastPartial || 0) < 900) return;
+  const speechFrames = S.flags.reduce((a, f) => a + (f ? 1 : 0), 0);
+  if (speechFrames * FRAME / SR < 0.6) return;
+  const n = S.flags.length * FRAME;
+  const audio = concat(S.buf).slice(0, n);
+  normalise(audio, S.flags);
+  S.partialBusy = true;
+  worker().postMessage({type: 'partial', id: S.nextId++, gen: S.gen, audio}, [audio.buffer]);
+}
+function normalise(chunk, flags) {
+  // loudness normalisation measured on speech frames only
+  let s = 0, c = 0;
+  flags.forEach((f, i) => { if (f) { for (let j = i * FRAME; j < Math.min(chunk.length, (i + 1) * FRAME); j++) { s += chunk[j] * chunk[j]; c++; } } });
+  const rms = Math.sqrt(s / Math.max(1, c));
+  const g = Math.min(30, Math.max(0.3, 0.08 / (rms + 1e-6)));
+  for (let i = 0; i < chunk.length; i++) chunk[i] = Math.tanh(chunk[i] * g / 0.95) * 0.95;
 }
 function concat(arr) { let n = 0; for (const a of arr) n += a.length; const o = new Float32Array(n); let p = 0; for (const a of arr) { o.set(a, p); p += a.length; } return o; }
 function cut(frames, final) {
@@ -528,16 +576,20 @@ function cut(frames, final) {
   const startSec = S.acc + (S.samples - all.length) / SR;
   S.buf = [all.slice(n)]; S.bufLen = all.length - n; S.flags = S.flags.slice(frames);
   S.best = null; S.silRun = 0;
+  S.gen++;                                   // live previews of the old segment are now stale
+  const preview = S.partialText; S.partialText = ''; $('pending').textContent = '';
   const speech = flags.filter(Boolean).length * FRAME / SR;
   if (speech < 0.3) return;   // keep anything with a hint of speech: Whisper decides
-  // loudness normalisation measured on speech frames only
-  let s = 0, c = 0;
-  flags.forEach((f, i) => { if (f) { for (let j = i * FRAME; j < Math.min(n, (i + 1) * FRAME); j++) { s += chunk[j] * chunk[j]; c++; } } });
-  const rms = Math.sqrt(s / Math.max(1, c));
-  const g = Math.min(30, Math.max(0.3, 0.08 / (rms + 1e-6)));
-  for (let i = 0; i < chunk.length; i++) chunk[i] = Math.tanh(chunk[i] * g / 0.95) * 0.95;
+  normalise(chunk, flags);
   const id = S.nextId++;
   const job = {lec: S.lec.id, seq: S.lec.seq++, t: Math.max(0, startSec), speech};
+  if (preview) {                             // keep the live text on screen until the final text replaces it
+    const el = document.createElement('div'); el.className = 'ln prov';
+    el.innerHTML = '<time></time><p class="en"></p>';
+    el.children[0].textContent = fmt(job.t); el.children[1].textContent = preview;
+    $('paper').insertBefore(el, $('pending')); $('empty').hidden = true;
+    job.el = el;
+  }
   S.waiting.set(id, job); S.pending++; showLag();
   worker().postMessage({type: 'asr', id, audio: chunk, key: $('model').value}, [chunk.buffer]);
 }
@@ -590,6 +642,7 @@ async function start() {
 async function stop() {
   S.recording = false;
   if (S.flags.length) cut(S.flags.length, true);
+  S.gen++; S.partialText = ''; $('pending').textContent = '';
   try { if (S.rec && S.rec.state !== 'inactive') S.rec.stop(); } catch (e) {}
   S.acc += S.samples / SR; S.samples = 0;
   clearInterval(S.tick); $('clock').textContent = fmt(S.acc);
@@ -702,7 +755,8 @@ $('newLec').onclick = () => {
 if (read('lt-boost')) $('boost').value = read('lt-boost');
 if (read('lt-sens')) $('sens').value = read('lt-sens');
 $('boost').oninput(); $('sens').oninput();
-if (read('lt-model-ok')) { $('model').value = read('lt-model-ok'); loadModel(); }
+if (read('lt-model2')) $('model').value = read('lt-model2');
+loadModel();                                   // start preparing the engine right away
 loadList();
 if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
   navigator.mediaDevices.enumerateDevices().then(ds => {
